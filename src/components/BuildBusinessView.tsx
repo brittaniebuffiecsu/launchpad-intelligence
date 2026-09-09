@@ -65,8 +65,10 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
   };
 
   const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast({ title: "Copied!", description: "Content copied to clipboard" });
+    void navigator.clipboard.writeText(text).then(
+      () => toast({ title: "Copied!", description: "Content copied to clipboard" }),
+      () => toast({ title: "Copy failed", description: "Clipboard access is blocked in this browser.", variant: "destructive" }),
+    );
   };
 
   const actions = [

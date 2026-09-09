@@ -81,7 +81,7 @@ const GeneratedIdeas = ({ ideas, onSelectIdea, onRegenerate, onBack, isLoading }
               </div>
             ))}
           </div>
-        ) : (
+        ) : ideas.length > 0 ? (
           /* Ideas Grid */
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {ideas.map((idea, index) => (
@@ -92,6 +92,16 @@ const GeneratedIdeas = ({ ideas, onSelectIdea, onRegenerate, onBack, isLoading }
                 onSelect={onSelectIdea}
               />
             ))}
+          </div>
+        ) : (
+          <div className="glass-card p-8 text-center">
+            <h3 className="font-display text-2xl font-semibold mb-2">No ideas generated yet</h3>
+            <p className="text-muted-foreground mb-5">
+              We did not receive suggestions this round. Regenerate to fetch fresh opportunities.
+            </p>
+            <button onClick={onRegenerate} className="btn-secondary">
+              Try Again
+            </button>
           </div>
         )}
 
