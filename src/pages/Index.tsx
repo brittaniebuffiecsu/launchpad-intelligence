@@ -1,3 +1,4 @@
+import { aiErrorMessage } from "@/lib/ai-error-message";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import SavedProjects from "@/components/SavedProjects";
@@ -83,7 +84,7 @@ const Index = () => {
       setStep("results");
     } catch (e: unknown) {
       console.error("AI generation error:", e);
-      toast({ title: "Generation Failed", description: e instanceof Error ? e.message : "Failed to generate ideas.", variant: "destructive" });
+      toast({ title: "Generation Failed", description: aiErrorMessage(e), variant: "destructive" });
       setStep(ideaMode === "generate" ? "profile-generate" : "validator");
     } finally {
       generating.current = false;

@@ -1,3 +1,4 @@
+import { aiErrorMessage } from "@/lib/ai-error-message";
 import { useEffect, useRef, useState } from "react";
 import { saveProject } from "@/lib/customer-projects";
 import type { Json } from "@/integrations/supabase/types";
@@ -90,7 +91,7 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, projectUpdatedAt,
         case "marketing_copy": setMarketingCopy(data.result); break;
       }
     } catch (e: unknown) {
-      toast({ title: "Error", description: e instanceof Error ? e.message : "Failed to generate. Try again.", variant: "destructive" });
+      toast({ title: "Error", description: aiErrorMessage(e), variant: "destructive" });
     } finally {
       running.current = false;
       setLoading(null);
