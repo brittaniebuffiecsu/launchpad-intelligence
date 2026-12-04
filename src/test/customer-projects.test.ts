@@ -30,4 +30,15 @@ describe("customer project access", () => {
     await expect(deleteProject("other-project")).rejects.toThrow("No matching row");
     expect(eq).toHaveBeenCalledWith("owner_id", "owner-a");
   });
+  it("rejects a stale save instead of overwriting a newer version", async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+    const select = vi.fn().mockReturnValue({ maybeSingle });
+    const eq = vi.fn().mockReturnThis();
+    mocks.from.mockReturnValue({ update: vi.fn().mockReturnValue({ eq, select }) });
+    await expect(saveProject({ title: "Idea", profile: {}, idea: {}, outputs: {} }, "p1", "old-version"))
+      .rejects.toThrow("changed or is no longer available");
+    expect(eq).toHaveBeenCalledWith("updated_at", "old-version");
+    expect(eq).toHaveBeenCalledWith("owner_id", "owner-a");
+  });
+
 });

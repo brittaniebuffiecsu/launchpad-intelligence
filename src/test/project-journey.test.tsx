@@ -23,7 +23,7 @@ it("reopens saved output and saves the same project without losing additional pl
   fireEvent.click(screen.getByRole("button", { name: /Full Business Plan/ }));
   expect(screen.getByText('"Make time"')).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Save project" }));
-  await waitFor(() => expect(m.save).toHaveBeenCalledWith(expect.objectContaining({ outputs: expect.objectContaining({ full_plan: expect.objectContaining({ brandIdentity: { tone: "warm" }, marketingStrategy: { channels: ["web"], contentIdeas: ["how to"] } }) }) }), "p1"));
+  await waitFor(() => expect(m.save).toHaveBeenCalledWith(expect.objectContaining({ outputs: expect.objectContaining({ full_plan: expect.objectContaining({ brandIdentity: { tone: "warm" }, marketingStrategy: { channels: ["web"], contentIdeas: ["how to"] } }) }) }), "p1", "2026-01-01"));
   expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Project saved" }));
 });
 

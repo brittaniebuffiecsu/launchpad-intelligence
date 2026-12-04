@@ -50,6 +50,7 @@ const Index = () => {
   const [selectedIdea, setSelectedIdea] = useState<BusinessIdea | null>(null);
   const [userIdea, setUserIdea] = useState("");
   const [savedId, setSavedId] = useState<string>();
+  const [savedVersion, setSavedVersion] = useState<string>();
   const [savedOutputs, setSavedOutputs] = useState<z.infer<typeof outputsSchema>>();
   const { toast } = useToast();
   const { requireAuth, authDialog } = useCustomerAuth();
@@ -92,7 +93,7 @@ const Index = () => {
   };
 
   const handleSelectIdea = (idea: BusinessIdea) => {
-    setSavedId(undefined); setSavedOutputs(undefined);
+    setSavedId(undefined); setSavedVersion(undefined); setSavedOutputs(undefined);
     setSelectedIdea(idea);
     setStep("build");
   };
@@ -100,7 +101,7 @@ const Index = () => {
   const openSaved = (project: CustomerProject) => {
     const idea = ideaSchema.safeParse(project.idea), profile = profileSchema.safeParse(project.profile), outputs = outputsSchema.safeParse(project.outputs);
     if (!idea.success || !profile.success || !outputs.success) { toast({ title: "Could not open project", description: "This saved project has an unsupported format.", variant: "destructive" }); return; }
-    setSelectedIdea(idea.data as BusinessIdea); setUserProfile(profile.data as UserProfile); setSavedId(project.id); setSavedOutputs(project.outputs as unknown as z.infer<typeof outputsSchema>); setStep("build");
+    setSelectedIdea(idea.data as BusinessIdea); setUserProfile(profile.data as UserProfile); setSavedId(project.id); setSavedVersion(project.updated_at); setSavedOutputs(project.outputs as unknown as z.infer<typeof outputsSchema>); setStep("build");
   };
 
   const handleRegenerate = () => {
@@ -131,7 +132,7 @@ const Index = () => {
       {step === "validator" && userProfile && <IdeaValidator initialIdea={userIdea} userProfile={userProfile} onValidate={handleIdeaValidate} onBack={handleBack} />}
       {step === "loading" && <LoadingState message={mode === "generate" ? "Discovering Your Perfect Business..." : "Analyzing Your Idea..."} />}
       {step === "results" && <GeneratedIdeas ideas={ideas} onSelectIdea={handleSelectIdea} onRegenerate={handleRegenerate} onBack={handleBack} />}
-      {step === "build" && selectedIdea && userProfile && <BuildBusinessView key={savedId ?? selectedIdea.id} idea={selectedIdea} profile={userProfile} onBack={handleBack} projectId={savedId} initialOutputs={savedOutputs ? { full_plan: savedOutputs.full_plan ?? undefined, competitor_analysis: savedOutputs.competitor_analysis ?? undefined, marketing_copy: savedOutputs.marketing_copy ?? undefined } : undefined} />}
+      {step === "build" && selectedIdea && userProfile && <BuildBusinessView key={savedId ?? selectedIdea.id} idea={selectedIdea} profile={userProfile} onBack={handleBack} projectId={savedId} projectUpdatedAt={savedVersion} initialOutputs={savedOutputs ? { full_plan: savedOutputs.full_plan ?? undefined, competitor_analysis: savedOutputs.competitor_analysis ?? undefined, marketing_copy: savedOutputs.marketing_copy ?? undefined } : undefined} />}
     </main>
   );
 };

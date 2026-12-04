@@ -36,6 +36,7 @@ interface BuildBusinessViewProps {
   profile: UserProfile;
   onBack: () => void;
   projectId?: string;
+  projectUpdatedAt?: string;
   initialOutputs?: { full_plan?: BusinessPlan; competitor_analysis?: CompetitorAnalysis; marketing_copy?: MarketingCopy };
 }
 
@@ -49,8 +50,9 @@ type BusinessPlan = {
 type CompetitorAnalysis = { marketOverview?: string; threatLevel?: string; directCompetitors?: Array<{ name?: string; strengths?: string; weaknesses?: string; pricing?: string; marketShare?: string }>; marketGaps?: string[]; differentiators?: string[]; positioningStrategy?: string };
 type MarketingCopy = { headlines?: string[]; landingPageCopy?: { heroHeadline?: string; heroSubheadline?: string; features?: string[]; cta?: string }; socialPosts?: string[]; emailSequence?: Array<{ subject?: string; preview?: string; body?: string }>; adCopy?: string[] };
 
-const BuildBusinessView = ({ idea, profile, onBack, projectId, initialOutputs }: BuildBusinessViewProps) => {
+const BuildBusinessView = ({ idea, profile, onBack, projectId, projectUpdatedAt, initialOutputs }: BuildBusinessViewProps) => {
   const [savedId, setSavedId] = useState(projectId);
+  const [savedVersion, setSavedVersion] = useState(projectUpdatedAt);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(!projectId);
   useEffect(() => {
@@ -101,12 +103,13 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, initialOutputs }:
     try {
       if (!await requireAuth()) return;
       const outputs = JSON.parse(JSON.stringify({ full_plan: businessPlan, competitor_analysis: competitorAnalysis, marketing_copy: marketingCopy })) as Json;
-      const saved = await saveProject({ title: idea.name, idea: { ...idea }, profile: { ...profile }, outputs }, savedId);
+      const saved = await saveProject({ title: idea.name, idea: { ...idea }, profile: { ...profile }, outputs }, savedId, savedVersion);
       setSavedId(saved.id);
+      setSavedVersion(saved.updated_at);
       setDirty(false);
       toast({ title: "Project saved", description: "You can reopen it from saved projects." });
-    } catch {
-      toast({ title: "Could not save project", description: "Your work remains open here. Please try again.", variant: "destructive" });
+    } catch (error) {
+      toast({ title: "Could not save project", description: error instanceof Error ? `${error.message} Your work remains open here.` : "Your work remains open here. Please try again.", variant: "destructive" });
     } finally { setSaving(false); }
   };
 

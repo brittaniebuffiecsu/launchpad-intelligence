@@ -20,12 +20,14 @@ export async function listProjects(): Promise<CustomerProject[]> {
   return data;
 }
 
-export async function saveProject(content: ProjectContent, id?: string): Promise<CustomerProject> {
+export async function saveProject(content: ProjectContent, id?: string, lastUpdated?: string): Promise<CustomerProject> {
   const owner = await currentUserId();
+  if (id && !lastUpdated) throw new Error("Cannot update without the saved project version.");
   const result = id
-    ? await supabase.from("customer_projects").update(content).eq("id", id).eq("owner_id", owner).select().single()
+    ? await supabase.from("customer_projects").update(content).eq("id", id).eq("owner_id", owner).eq("updated_at", lastUpdated).select().maybeSingle()
     : await supabase.from("customer_projects").insert({ ...content, owner_id: owner }).select().single();
   if (result.error) throw result.error;
+  if (!result.data) throw new Error("This project changed or is no longer available. Reopen it before saving.");
   return result.data;
 }
 
