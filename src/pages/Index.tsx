@@ -100,7 +100,7 @@ const Index = () => {
   const openSaved = (project: CustomerProject) => {
     const idea = ideaSchema.safeParse(project.idea), profile = profileSchema.safeParse(project.profile), outputs = outputsSchema.safeParse(project.outputs);
     if (!idea.success || !profile.success || !outputs.success) { toast({ title: "Could not open project", description: "This saved project has an unsupported format.", variant: "destructive" }); return; }
-    setSelectedIdea(idea.data as BusinessIdea); setUserProfile(profile.data as UserProfile); setSavedId(project.id); setSavedOutputs(outputs.data); setStep("build");
+    setSelectedIdea(idea.data as BusinessIdea); setUserProfile(profile.data as UserProfile); setSavedId(project.id); setSavedOutputs(project.outputs as unknown as z.infer<typeof outputsSchema>); setStep("build");
   };
 
   const handleRegenerate = () => {

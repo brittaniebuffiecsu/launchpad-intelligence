@@ -12,7 +12,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
 } }));
 const idea = { id: "one", name: "Booking helper", description: "Schedule bookings", problem: "Missed calls", viabilityScore: 70, profitPotential: "Unknown", timeToLaunch: "Unknown", startupCost: "Unknown", experienceNeeded: "Beginner", urgencyLevel: "medium", tags: [] };
 const profile = { expertise: "beginner", interests: "repair", budget: "$100-$500", skills: "scheduling" };
-const project = { id: "p1", owner_id: "a", title: idea.name, idea, profile, outputs: { full_plan: { businessName: "Booking helper", tagline: "Make time", brandIdentity: { tone: "warm" } }, competitor_analysis: null, marketing_copy: null }, created_at: "2026-01-01", updated_at: "2026-01-01" };
+const project = { id: "p1", owner_id: "a", title: idea.name, idea, profile, outputs: { full_plan: { businessName: "Booking helper", tagline: "Make time", brandIdentity: { tone: "warm" }, marketingStrategy: { channels: ["web"], contentIdeas: ["how to"] } }, competitor_analysis: null, marketing_copy: null }, created_at: "2026-01-01", updated_at: "2026-01-01" };
 beforeEach(() => { vi.resetAllMocks(); m.getSession.mockResolvedValue({ data: { session: { user: { id: "a" } } }, error: null }); m.list.mockResolvedValue([project]); m.save.mockResolvedValue(project); });
 afterEach(cleanup);
 
@@ -23,7 +23,7 @@ it("reopens saved output and saves the same project without losing additional pl
   fireEvent.click(screen.getByRole("button", { name: /Full Business Plan/ }));
   expect(screen.getByText('"Make time"')).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Save project" }));
-  await waitFor(() => expect(m.save).toHaveBeenCalledWith(expect.objectContaining({ outputs: expect.objectContaining({ full_plan: expect.objectContaining({ brandIdentity: { tone: "warm" } }) }) }), "p1"));
+  await waitFor(() => expect(m.save).toHaveBeenCalledWith(expect.objectContaining({ outputs: expect.objectContaining({ full_plan: expect.objectContaining({ brandIdentity: { tone: "warm" }, marketingStrategy: { channels: ["web"], contentIdeas: ["how to"] } }) }) }), "p1"));
   expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Project saved" }));
 });
 
