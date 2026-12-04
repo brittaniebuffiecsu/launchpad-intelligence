@@ -1,0 +1,41 @@
+name: Customer workflow checks
+
+on:
+  pull_request:
+  push:
+    branches: [codex/customer-sign-in]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-workflow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: test-key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Customer workflow tests
+        run: npm test -- --maxWorkers=1 --no-file-parallelism
+      - name: Production build
+        if: always()
+        run: npm run build
+      - name: Application typecheck
+        if: always()
+        run: npx tsc -p tsconfig.app.json --noEmit
+      - name: Lint authentication and recovery changes
+        if: always()
+        run: npx eslint src/components/CustomerAuthForm.tsx src/hooks/use-customer-auth.tsx src/pages/Auth.tsx src/pages/Index.tsx src/components/UserProfileForm.tsx src/components/IdeaValidator.tsx src/components/BuildBusinessView.tsx src/components/Hero.tsx src/test/customer-auth.test.tsx

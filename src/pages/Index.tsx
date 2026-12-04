@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useCustomerAuth } from "@/hooks/use-customer-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import Hero from "../components/Hero";
@@ -39,10 +40,15 @@ const Index = () => {
   const [selectedIdea, setSelectedIdea] = useState<BusinessIdea | null>(null);
   const [userIdea, setUserIdea] = useState("");
   const { toast } = useToast();
+  const { requireAuth, authDialog } = useCustomerAuth();
+  const generating = useRef(false);
 
   const generateIdeas = async (profile: UserProfile, ideaMode: "generate" | "validate", idea?: string) => {
-    setStep("loading");
+    if (generating.current) return;
+    generating.current = true;
     try {
+      if (!await requireAuth()) return;
+      setStep("loading");
       const { data, error } = await supabase.functions.invoke("generate-ideas", {
         body: { profile, mode: ideaMode, userIdea: idea || "" },
       });
@@ -50,10 +56,12 @@ const Index = () => {
       if (data?.error) throw new Error(data.error);
       setIdeas(data.ideas);
       setStep("results");
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error("AI generation error:", e);
-      toast({ title: "Generation Failed", description: e.message || "Failed to generate ideas.", variant: "destructive" });
+      toast({ title: "Generation Failed", description: e instanceof Error ? e.message : "Failed to generate ideas.", variant: "destructive" });
       setStep(ideaMode === "generate" ? "profile-generate" : "validator");
+    } finally {
+      generating.current = false;
     }
   };
 
@@ -98,9 +106,10 @@ const Index = () => {
 
   return (
     <main className="min-h-screen bg-background">
+      {authDialog}
       {step === "hero" && <Hero onGenerateClick={handleGenerateClick} onValidateClick={handleValidateClick} />}
-      {(step === "profile-generate" || step === "profile-validate") && <UserProfileForm mode={mode} onSubmit={handleProfileSubmit} onBack={handleBack} />}
-      {step === "validator" && userProfile && <IdeaValidator userProfile={userProfile} onValidate={handleIdeaValidate} onBack={handleBack} />}
+      {(step === "profile-generate" || step === "profile-validate") && <UserProfileForm initialProfile={userProfile} mode={mode} onSubmit={handleProfileSubmit} onBack={handleBack} />}
+      {step === "validator" && userProfile && <IdeaValidator initialIdea={userIdea} userProfile={userProfile} onValidate={handleIdeaValidate} onBack={handleBack} />}
       {step === "loading" && <LoadingState message={mode === "generate" ? "Discovering Your Perfect Business..." : "Analyzing Your Idea..."} />}
       {step === "results" && <GeneratedIdeas ideas={ideas} onSelectIdea={handleSelectIdea} onRegenerate={handleRegenerate} onBack={handleBack} />}
       {step === "build" && selectedIdea && userProfile && <BuildBusinessView idea={selectedIdea} profile={userProfile} onBack={handleBack} />}
