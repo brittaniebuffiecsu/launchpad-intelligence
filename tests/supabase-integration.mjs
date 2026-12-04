@@ -15,6 +15,18 @@ for (const [instance, email] of [[a, 'founder-a@example.test'], [b, 'founder-b@e
   assert.ifError(login.error);
   assert.ok(login.data.session, 'sign-in must return a session');
 }
+for (let n = 0; n < 10; n++) {
+  const result = await a.rpc('consume_ai_request');
+  assert.ifError(result.error); assert.equal(result.data, true);
+}
+const overLimit = await a.rpc('consume_ai_request');
+assert.ifError(overLimit.error); assert.equal(overLimit.data, false);
+const independent = await b.rpc('consume_ai_request');
+assert.ifError(independent.error); assert.equal(independent.data, true, 'another account retains its own allowance');
+const direct = await a.from('ai_request_windows').select('*');
+assert.ok(direct.error, 'customers cannot directly access or reset the counter');
+const anonymous = await client().rpc('consume_ai_request');
+assert.ok(anonymous.error, 'anonymous callers cannot consume an allowance');
 const created = await a.from('customer_projects').insert({ title: 'Local draft', idea: { name: 'Idea' }, profile: { interests: 'local' }, outputs: { full_plan: { tagline: 'Save me' } } }).select().single();
 assert.ifError(created.error);
 const id = created.data.id;
@@ -35,4 +47,4 @@ assert.equal(stale.data.length, 0, 'a stale version cannot overwrite the newer s
 const removed = await a.from('customer_projects').delete().eq('id',id).select();
 assert.ifError(removed.error);
 assert.equal(removed.data.length, 1);
-console.log('Local Supabase signup, sign-in, save, reopen, ownership, conflict, and deletion checks passed.');
+console.log('Local Supabase signup, sign-in, save, reopen, ownership, conflict, deletion, and AI request allowance checks passed.');

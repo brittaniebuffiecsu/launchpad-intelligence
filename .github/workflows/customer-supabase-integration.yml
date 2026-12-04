@@ -23,7 +23,7 @@ jobs:
       - name: Start isolated Supabase
         run: |
           mkdir -p /tmp/customer-test/supabase/migrations
-          cp supabase/migrations/20261204030000_customer_projects.sql /tmp/customer-test/supabase/migrations/
+          cp supabase/migrations/20261204030000_customer_projects.sql supabase/migrations/20261204040000_ai_request_limit.sql /tmp/customer-test/supabase/migrations/
           printf 'project_id = "customer-isolated-test"\n[auth.email]\nenable_confirmations = false\n' > /tmp/customer-test/supabase/config.toml
           cd /tmp/customer-test
           "$GITHUB_WORKSPACE/node_modules/.bin/supabase" start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
