@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      customer_projects: {
+        Row: { id: string; owner_id: string; title: string; profile: Json; idea: Json; outputs: Json; created_at: string; updated_at: string }
+        Insert: { id?: string; owner_id?: string; title: string; profile?: Json; idea?: Json; outputs?: Json; created_at?: string; updated_at?: string }
+        Update: { title?: string; profile?: Json; idea?: Json; outputs?: Json }
+        Relationships: []
+      }
       ads_campaigns: {
         Row: {
           budget: number | null

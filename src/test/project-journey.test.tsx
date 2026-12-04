@@ -1,0 +1,39 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import Index from "@/pages/Index";
+
+const m = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), remove: vi.fn(), invoke: vi.fn(), toast: vi.fn(), getSession: vi.fn() }));
+vi.mock("@/lib/customer-projects", () => ({ listProjects: m.list, saveProject: m.save, deleteProject: m.remove }));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: m.toast }) }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  auth: { getSession: m.getSession, onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }) },
+  functions: { invoke: m.invoke },
+} }));
+const idea = { id: "one", name: "Booking helper", description: "Schedule bookings", problem: "Missed calls", viabilityScore: 70, profitPotential: "Unknown", timeToLaunch: "Unknown", startupCost: "Unknown", experienceNeeded: "Beginner", urgencyLevel: "medium", tags: [] };
+const profile = { expertise: "beginner", interests: "repair", budget: "$100-$500", skills: "scheduling" };
+const project = { id: "p1", owner_id: "a", title: idea.name, idea, profile, outputs: { full_plan: { businessName: "Booking helper", tagline: "Make time", brandIdentity: { tone: "warm" } }, competitor_analysis: null, marketing_copy: null }, created_at: "2026-01-01", updated_at: "2026-01-01" };
+beforeEach(() => { vi.resetAllMocks(); m.getSession.mockResolvedValue({ data: { session: { user: { id: "a" } } }, error: null }); m.list.mockResolvedValue([project]); m.save.mockResolvedValue(project); });
+afterEach(cleanup);
+
+it("reopens saved output and saves the same project without losing additional plan fields", async () => {
+  render(<MemoryRouter><Index /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "View saved projects" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Booking helper" }));
+  fireEvent.click(screen.getByRole("button", { name: /Full Business Plan/ }));
+  expect(screen.getByText('"Make time"')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Save project" }));
+  await waitFor(() => expect(m.save).toHaveBeenCalledWith(expect.objectContaining({ outputs: expect.objectContaining({ full_plan: expect.objectContaining({ brandIdentity: { tone: "warm" } }) }) }), "p1"));
+  expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Project saved" }));
+});
+
+it("keeps the reopened plan on screen when saving fails", async () => {
+  m.save.mockRejectedValue(new Error("offline"));
+  render(<MemoryRouter><Index /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "View saved projects" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Booking helper" }));
+  fireEvent.click(screen.getByRole("button", { name: /Full Business Plan/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Save project" }));
+  await waitFor(() => expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Could not save project" })));
+  expect(screen.getByText('"Make time"')).toBeInTheDocument();
+});

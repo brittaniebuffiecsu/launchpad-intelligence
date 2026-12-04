@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { saveProject } from "@/lib/customer-projects";
+import type { Json } from "@/integrations/supabase/types";
 import { useCustomerAuth } from "@/hooks/use-customer-auth";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,6 +35,8 @@ interface BuildBusinessViewProps {
   idea: BusinessIdea;
   profile: UserProfile;
   onBack: () => void;
+  projectId?: string;
+  initialOutputs?: { full_plan?: BusinessPlan; competitor_analysis?: CompetitorAnalysis; marketing_copy?: MarketingCopy };
 }
 
 type BusinessPlan = {
@@ -45,11 +49,13 @@ type BusinessPlan = {
 type CompetitorAnalysis = { marketOverview?: string; threatLevel?: string; directCompetitors?: Array<{ name?: string; strengths?: string; weaknesses?: string; pricing?: string; marketShare?: string }>; marketGaps?: string[]; differentiators?: string[]; positioningStrategy?: string };
 type MarketingCopy = { headlines?: string[]; landingPageCopy?: { heroHeadline?: string; heroSubheadline?: string; features?: string[]; cta?: string }; socialPosts?: string[]; emailSequence?: Array<{ subject?: string; preview?: string; body?: string }>; adCopy?: string[] };
 
-const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) => {
+const BuildBusinessView = ({ idea, profile, onBack, projectId, initialOutputs }: BuildBusinessViewProps) => {
+  const [savedId, setSavedId] = useState(projectId);
+  const [saving, setSaving] = useState(false);
   const [activeAction, setActiveAction] = useState<string | null>(null);
-  const [businessPlan, setBusinessPlan] = useState<BusinessPlan | null>(null);
-  const [competitorAnalysis, setCompetitorAnalysis] = useState<CompetitorAnalysis | null>(null);
-  const [marketingCopy, setMarketingCopy] = useState<MarketingCopy | null>(null);
+  const [businessPlan, setBusinessPlan] = useState<BusinessPlan | null>(initialOutputs?.full_plan ?? null);
+  const [competitorAnalysis, setCompetitorAnalysis] = useState<CompetitorAnalysis | null>(initialOutputs?.competitor_analysis ?? null);
+  const [marketingCopy, setMarketingCopy] = useState<MarketingCopy | null>(initialOutputs?.marketing_copy ?? null);
   const [loading, setLoading] = useState<string | null>(null);
   const { toast } = useToast();
   const { requireAuth, authDialog } = useCustomerAuth();
@@ -81,6 +87,20 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
     }
   };
 
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (!await requireAuth()) return;
+      const outputs = JSON.parse(JSON.stringify({ full_plan: businessPlan, competitor_analysis: competitorAnalysis, marketing_copy: marketingCopy })) as Json;
+      const saved = await saveProject({ title: idea.name, idea: { ...idea }, profile: { ...profile }, outputs }, savedId);
+      setSavedId(saved.id);
+      toast({ title: "Project saved", description: "You can reopen it from saved projects." });
+    } catch {
+      toast({ title: "Could not save project", description: "Your work remains open here. Please try again.", variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
   const copyToClipboard = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -104,6 +124,8 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
         <button onClick={onBack} className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 group">
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Back to ideas
         </button>
+
+        <Button variant="outline" disabled={saving || loading !== null} onClick={save}>{saving ? "Saving…" : "Save project"}</Button>
 
         {/* Idea header */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6 mb-8">

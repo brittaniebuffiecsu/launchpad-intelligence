@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(), signIn: vi.fn(), signUp: vi.fn(), invoke: vi.fn(), toast: vi.fn(), action: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  auth: { getSession: mocks.getSession, signInWithPassword: mocks.signIn, signUp: mocks.signUp },
+  auth: { getSession: mocks.getSession, signInWithPassword: mocks.signIn, signUp: mocks.signUp, onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }) },
   functions: { invoke: mocks.invoke },
 } }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
