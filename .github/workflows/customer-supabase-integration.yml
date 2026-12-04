@@ -1,0 +1,38 @@
+name: Customer Supabase integration
+on:
+  push:
+    branches: [codex/customer-storage-review]
+  pull_request:
+    branches: [codex/customer-sign-in]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Start isolated Supabase
+        run: |
+          mkdir -p /tmp/customer-test/supabase/migrations
+          cp supabase/migrations/20261204030000_customer_projects.sql /tmp/customer-test/supabase/migrations/
+          printf 'project_id = "customer-isolated-test"\n[auth.email]\nenable_confirmations = false\n' > /tmp/customer-test/supabase/config.toml
+          cd /tmp/customer-test
+          supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          supabase status -o env > /tmp/customer-test/env
+      - name: Check signup and project access
+        run: |
+          set -a
+          source /tmp/customer-test/env
+          set +a
+          node tests/supabase-integration.mjs
