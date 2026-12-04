@@ -33,6 +33,36 @@ try {
   await page.getByRole('button', {name:'Browser test idea', exact:true}).click();
   await page.getByRole('button', {name:/Full Business Plan/}).click();
   await page.getByText('Saved in Supabase').waitFor();
+  // Switch the actual app client while the prior account's project is open.
+  const switched = await page.evaluate(async ({email, password}) => {
+    const {supabase} = await import('/src/integrations/supabase/client.ts');
+    const result = await supabase.auth.signInWithPassword({email, password});
+    return result.error?.message ?? null;
+  }, {email:'browser-b@example.test', password});
+  assert.equal(switched, null);
+  await page.getByText('Account changed', {exact:true}).waitFor();
+  assert.equal(await page.getByRole('heading', {name:'Browser test idea'}).count(), 0);
+  await page.getByRole('button', {name:'View saved projects'}).click();
+  await page.getByText('No saved projects yet.').waitFor();
+  const restored = await page.evaluate(async ({email, password}) => {
+    const {supabase} = await import('/src/integrations/supabase/client.ts');
+    const result = await supabase.auth.signInWithPassword({email, password});
+    return result.error?.message ?? null;
+  }, {email:'browser-a@example.test', password});
+  assert.equal(restored, null);
+  const generatedIdea = {...idea, id:'generated', name:'Fresh test idea'};
+  await page.route('**/functions/v1/generate-ideas', route => route.fulfill({status:200, contentType:'application/json', headers:{'access-control-allow-origin':'*'}, body:JSON.stringify({ideas:[generatedIdea]})}));
+  await page.getByRole('button', {name:'Generate Business Ideas'}).click();
+  await page.getByRole('button', {name:/Beginner New to/}).click();
+  await page.getByPlaceholder(/AI technology, health/).fill('Repair services');
+  await page.getByRole('button', {name:/Minimal investment/}).click();
+  await page.getByRole('button', {name:'Generate Business Ideas'}).click();
+  await page.getByText('Fresh test idea', {exact:true}).click();
+  await page.getByRole('button', {name:'Save project'}).click();
+  await page.getByText('Project saved', {exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole('button', {name:'View saved projects'}).click();
+  await page.getByRole('button', {name:'Fresh test idea', exact:true}).waitFor();
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await otherPage.goto('http://127.0.0.1:4173');
@@ -43,5 +73,5 @@ try {
   await otherPage.getByText('No saved projects yet.').waitFor();
   assert.equal(await otherPage.getByText('Browser test idea').count(), 0);
   await other.close(); await context.close();
-  console.log('Browser sign-in, reopen, save, reload, and separate-account isolation passed.');
+  console.log('Browser sign-in, reopen, save, reload, same-browser switching, new project saving, and separate-account isolation passed.');
 } finally { await browser.close(); }
