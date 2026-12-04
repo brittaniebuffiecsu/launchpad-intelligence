@@ -18,18 +18,16 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund supabase@3.5.0
       - name: Start isolated Supabase
         run: |
           mkdir -p /tmp/customer-test/supabase/migrations
           cp supabase/migrations/20261204030000_customer_projects.sql /tmp/customer-test/supabase/migrations/
           printf 'project_id = "customer-isolated-test"\n[auth.email]\nenable_confirmations = false\n' > /tmp/customer-test/supabase/config.toml
           cd /tmp/customer-test
-          supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-          supabase status -o env > /tmp/customer-test/env
+          "$GITHUB_WORKSPACE/node_modules/.bin/supabase" start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          "$GITHUB_WORKSPACE/node_modules/.bin/supabase" status -o env > /tmp/customer-test/env
       - name: Check signup and project access
         run: |
           set -a
