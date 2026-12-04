@@ -26,6 +26,15 @@ export default function SavedProjects({ onOpen }: { onOpen: (project: CustomerPr
     catch { setError("Could not load your projects. Please try again."); }
     finally { setBusy(false); }
   }
+  async function signOut() {
+    setBusy(true); setError("");
+    try {
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) throw signOutError;
+      setProjects(null);
+    } catch { setError("Could not sign out. Please try again."); }
+    finally { setBusy(false); }
+  }
   async function remove(id: string) {
     if (!window.confirm("Delete this saved project? This cannot be undone.")) return;
     setBusy(true); setError("");
@@ -36,6 +45,7 @@ export default function SavedProjects({ onOpen }: { onOpen: (project: CustomerPr
   return <section className="mx-auto max-w-3xl px-4 pb-10" aria-label="Saved projects">
     {authDialog}
     <Button variant="outline" disabled={busy} onClick={load}>{busy ? "Please wait…" : "View saved projects"}</Button>
+    {projects !== null && <Button variant="ghost" disabled={busy} onClick={signOut}>Sign out</Button>}
     {error && <p role="alert">{error}</p>}
     {projects && (projects.length ? <ul>{projects.map(p => <li key={p.id} className="flex gap-2 items-center py-2">
       <Button variant="ghost" disabled={busy} onClick={() => onOpen(p)}>{p.title}</Button>

@@ -63,6 +63,13 @@ try {
   await page.reload();
   await page.getByRole('button', {name:'View saved projects'}).click();
   await page.getByRole('button', {name:'Fresh test idea', exact:true}).waitFor();
+  await page.getByRole('button', {name:'Sign out', exact:true}).click();
+  await page.getByRole('button', {name:'View saved projects'}).click();
+  await page.getByLabel('Email').fill('browser-b@example.test');
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('form', {name:'Sign in'}).getByRole('button', {name:'Sign in', exact:true}).click();
+  await page.getByText('No saved projects yet.').waitFor();
+  assert.equal(await page.getByText('Fresh test idea').count(), 0);
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await otherPage.goto('http://127.0.0.1:4173');

@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SavedProjects from "@/components/SavedProjects";
-const mocks = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn(), requireAuth: vi.fn(), callback: { current: null as null | (() => void) } }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn(), requireAuth: vi.fn(), signOut: vi.fn(), callback: { current: null as null | (() => void) } }));
 vi.mock("@/lib/customer-projects", () => ({ listProjects: mocks.list, deleteProject: mocks.remove }));
 vi.mock("@/hooks/use-customer-auth", () => ({ useCustomerAuth: () => ({ requireAuth: mocks.requireAuth, authDialog: null }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { onAuthStateChange: (cb: () => void) => { mocks.callback.current = cb; return { data: { subscription: { unsubscribe: vi.fn() } } }; } } } }));
-beforeEach(() => { vi.resetAllMocks(); mocks.requireAuth.mockResolvedValue(true); mocks.list.mockResolvedValue([{ id: "p1", title: "My idea" }]); });
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { signOut: mocks.signOut, onAuthStateChange: (cb: () => void) => { mocks.callback.current = cb; return { data: { subscription: { unsubscribe: vi.fn() } } }; } } } }));
+beforeEach(() => { vi.resetAllMocks(); mocks.requireAuth.mockResolvedValue(true); mocks.signOut.mockResolvedValue({error:null}); mocks.list.mockResolvedValue([{ id: "p1", title: "My idea" }]); });
 afterEach(cleanup);
 describe("saved project controls", () => {
   it("loads and opens the selected saved project", async () => {
@@ -30,4 +30,13 @@ describe("saved project controls", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "View saved projects" })).toBeEnabled());
     expect(screen.queryByText("Old account")).not.toBeInTheDocument();
   });
+  it("signs out and clears the saved project list", async () => {
+    render(<SavedProjects onOpen={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "View saved projects" }));
+    await screen.findByRole("button", { name: "My idea" });
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(screen.queryByText("My idea")).not.toBeInTheDocument());
+    expect(mocks.signOut).toHaveBeenCalledOnce();
+  });
+
 });
