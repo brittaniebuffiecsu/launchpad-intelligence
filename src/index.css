@@ -106,6 +106,7 @@
   }
 
   .glow-border::after {
+    pointer-events: none;
     content: '';
     position: absolute;
     inset: -1px;

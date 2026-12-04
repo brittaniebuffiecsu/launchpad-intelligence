@@ -1,4 +1,8 @@
-import { useRef, useState } from "react";
+import { outputSchemas, type OutputAction } from "@/lib/ai-output-schema";
+import { aiErrorMessage } from "@/lib/ai-error-message";
+import { useEffect, useRef, useState } from "react";
+import { saveProject } from "@/lib/customer-projects";
+import type { Json } from "@/integrations/supabase/types";
 import { useCustomerAuth } from "@/hooks/use-customer-auth";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,6 +37,9 @@ interface BuildBusinessViewProps {
   idea: BusinessIdea;
   profile: UserProfile;
   onBack: () => void;
+  projectId?: string;
+  projectUpdatedAt?: string;
+  initialOutputs?: { full_plan?: BusinessPlan; competitor_analysis?: CompetitorAnalysis; marketing_copy?: MarketingCopy };
 }
 
 type BusinessPlan = {
@@ -45,17 +52,27 @@ type BusinessPlan = {
 type CompetitorAnalysis = { marketOverview?: string; threatLevel?: string; directCompetitors?: Array<{ name?: string; strengths?: string; weaknesses?: string; pricing?: string; marketShare?: string }>; marketGaps?: string[]; differentiators?: string[]; positioningStrategy?: string };
 type MarketingCopy = { headlines?: string[]; landingPageCopy?: { heroHeadline?: string; heroSubheadline?: string; features?: string[]; cta?: string }; socialPosts?: string[]; emailSequence?: Array<{ subject?: string; preview?: string; body?: string }>; adCopy?: string[] };
 
-const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) => {
+const BuildBusinessView = ({ idea, profile, onBack, projectId, projectUpdatedAt, initialOutputs }: BuildBusinessViewProps) => {
+  const [savedId, setSavedId] = useState(projectId);
+  const [savedVersion, setSavedVersion] = useState(projectUpdatedAt);
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(!projectId);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const [activeAction, setActiveAction] = useState<string | null>(null);
-  const [businessPlan, setBusinessPlan] = useState<BusinessPlan | null>(null);
-  const [competitorAnalysis, setCompetitorAnalysis] = useState<CompetitorAnalysis | null>(null);
-  const [marketingCopy, setMarketingCopy] = useState<MarketingCopy | null>(null);
+  const [businessPlan, setBusinessPlan] = useState<BusinessPlan | null>(initialOutputs?.full_plan ?? null);
+  const [competitorAnalysis, setCompetitorAnalysis] = useState<CompetitorAnalysis | null>(initialOutputs?.competitor_analysis ?? null);
+  const [marketingCopy, setMarketingCopy] = useState<MarketingCopy | null>(initialOutputs?.marketing_copy ?? null);
   const [loading, setLoading] = useState<string | null>(null);
   const { toast } = useToast();
   const { requireAuth, authDialog } = useCustomerAuth();
   const running = useRef(false);
 
-  const runAction = async (action: string) => {
+  const runAction = async (action: OutputAction) => {
     if (running.current) return;
     running.current = true;
     try {
@@ -68,17 +85,37 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
+      if (!outputSchemas[action].safeParse(data?.result).success) {
+        throw new Error("The AI response was incomplete. Please try again.");
+      }
+      setDirty(true);
       switch (action) {
         case "full_plan": setBusinessPlan(data.result); break;
         case "competitor_analysis": setCompetitorAnalysis(data.result); break;
         case "marketing_copy": setMarketingCopy(data.result); break;
       }
     } catch (e: unknown) {
-      toast({ title: "Error", description: e instanceof Error ? e.message : "Failed to generate. Try again.", variant: "destructive" });
+      toast({ title: "Error", description: aiErrorMessage(e), variant: "destructive" });
     } finally {
       running.current = false;
       setLoading(null);
     }
+  };
+
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (!await requireAuth()) return;
+      const outputs = JSON.parse(JSON.stringify({ full_plan: businessPlan, competitor_analysis: competitorAnalysis, marketing_copy: marketingCopy })) as Json;
+      const saved = await saveProject({ title: idea.name, idea: { ...idea }, profile: { ...profile }, outputs }, savedId, savedVersion);
+      setSavedId(saved.id);
+      setSavedVersion(saved.updated_at);
+      setDirty(false);
+      toast({ title: "Project saved", description: "You can reopen it from saved projects." });
+    } catch (error) {
+      toast({ title: "Could not save project", description: error instanceof Error ? `${error.message} Your work remains open here.` : "Your work remains open here. Please try again.", variant: "destructive" });
+    } finally { setSaving(false); }
   };
 
   const copyToClipboard = async (text: string) => {
@@ -90,7 +127,7 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
     }
   };
 
-  const actions = [
+  const actions: Array<{ key: OutputAction; icon: typeof Rocket; label: string; desc: string; done: boolean }> = [
     { key: "full_plan", icon: Rocket, label: "Full Business Plan", desc: "Brand, timeline, financials & strategy", done: !!businessPlan },
     { key: "competitor_analysis", icon: Swords, label: "Competitor Analysis", desc: "Market gaps, threats & positioning", done: !!competitorAnalysis },
     { key: "marketing_copy", icon: Megaphone, label: "Marketing Copy", desc: "Headlines, emails, social & ads", done: !!marketingCopy },
@@ -101,9 +138,12 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
       {authDialog}
       <div className="absolute inset-0 bg-hero-glow opacity-20" />
       <div className="relative z-10 max-w-5xl mx-auto">
-        <button onClick={onBack} className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 group">
+        <button onClick={() => { if (!dirty || window.confirm("You have unsaved changes. Leave this project?")) onBack(); }} className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 group">
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Back to ideas
         </button>
+
+        <Button variant="outline" disabled={saving || loading !== null} onClick={save}>{saving ? "Saving…" : "Save project"}</Button>
+        {dirty && <p className="text-sm text-muted-foreground mt-2">Changes are not saved yet.</p>}
 
         {/* Idea header */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6 mb-8">
@@ -115,9 +155,9 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
               <h1 className="font-display text-2xl md:text-3xl font-bold text-foreground mb-2">{idea.name}</h1>
               <p className="text-muted-foreground mb-3">{idea.description}</p>
               <div className="flex flex-wrap gap-3 text-sm">
-                <span className="flex items-center gap-1 text-success"><DollarSign className="w-3.5 h-3.5" />{idea.profitPotential}</span>
-                <span className="flex items-center gap-1 text-primary"><Calendar className="w-3.5 h-3.5" />{idea.timeToLaunch}</span>
-                <span className="flex items-center gap-1 text-muted-foreground"><Target className="w-3.5 h-3.5" />{idea.startupCost}</span>
+                <span className="flex items-center gap-1 text-success"><DollarSign className="w-3.5 h-3.5" />Profit estimate: {idea.profitPotential}</span>
+                <span className="flex items-center gap-1 text-primary"><Calendar className="w-3.5 h-3.5" />Launch estimate: {idea.timeToLaunch}</span>
+                <span className="flex items-center gap-1 text-muted-foreground"><Target className="w-3.5 h-3.5" />Cost estimate: {idea.startupCost}</span>
               </div>
             </div>
           </div>
@@ -131,7 +171,7 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               onClick={() => a.done ? setActiveAction(a.key) : runAction(a.key)}
-              disabled={loading !== null}
+              disabled={loading !== null || saving}
               className={`glass-card p-5 text-left transition-all hover:translate-y-[-2px] ${activeAction === a.key ? "border-primary/50" : ""}`}
             >
               <div className="flex items-center gap-3 mb-2">
@@ -142,6 +182,8 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
             </motion.button>
           ))}
         </div>
+
+        {(businessPlan || competitorAnalysis || marketingCopy) && <p className="text-sm text-muted-foreground mb-4">AI-generated drafts can contain incorrect or outdated information. Verify market, competitor, and financial details before relying on them.</p>}
 
         {/* Results */}
         {activeAction === "full_plan" && businessPlan && <BusinessPlanView plan={businessPlan} onCopy={copyToClipboard} />}

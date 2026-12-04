@@ -40,6 +40,20 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
+    // Fail closed if the shared per-account request allowance is unavailable.
+    const { data: allowed, error: quotaError } = await supabase.rpc("consume_ai_request");
+    if (quotaError) {
+      console.error("AI request allowance unavailable", quotaError.message);
+      return new Response(JSON.stringify({ error: "AI service is temporarily unavailable. Please try again later." }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (allowed !== true) {
+      return new Response(JSON.stringify({ error: "You've reached the AI request limit. Please try again later." }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     let systemPrompt: string;
     let userPrompt: string;
     let toolDef: any;

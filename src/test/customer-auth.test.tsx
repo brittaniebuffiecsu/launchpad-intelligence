@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(), signIn: vi.fn(), signUp: vi.fn(), invoke: vi.fn(), toast: vi.fn(), action: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  auth: { getSession: mocks.getSession, signInWithPassword: mocks.signIn, signUp: mocks.signUp },
+  auth: { getSession: mocks.getSession, signInWithPassword: mocks.signIn, signUp: mocks.signUp, onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }) },
   functions: { invoke: mocks.invoke },
 } }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
@@ -170,13 +170,43 @@ describe("customer authentication", () => {
     const idea = { id: "1", name: "Test idea", description: "Test", problem: "Test", viabilityScore: 1, profitPotential: "Unknown", timeToLaunch: "Unknown", startupCost: "Unknown", experienceNeeded: "Unknown", urgencyLevel: "medium" as const, tags: [] };
     const profile = { expertise: "", interests: "", budget: "", skills: "" };
     mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "customer" } } }, error: null });
-    mocks.invoke.mockResolvedValue({ data: { result: { businessName: "Test plan" } }, error: null });
+    mocks.invoke.mockResolvedValue({ data: { result: { businessName:"Test plan", tagline:"Test", elevatorPitch:"Test", targetAudience:"Test", revenueModel:"Test", competitiveAdvantage:"Test", brandIdentity:{tone:"Test",colors:[],fonts:[],personality:"Test"}, launchTimeline:[], marketingStrategy:{channels:[],contentIdeas:[],launchTactics:[],budgetAllocation:"Test"}, financialProjection:{month1:"Test",month3:"Test",month6:"Test",month12:"Test",breakEvenTimeline:"Test",keyExpenses:[]},risks:[],nextSteps:[] } }, error: null });
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
     render(<BuildBusinessView idea={idea} profile={profile} onBack={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Full Business Plan/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Copy Full Plan/ }));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Copy failed" })));
     expect(mocks.toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Copied!" }));
+  });
+
+  it("keeps the entered profile when an AI response is malformed", async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "customer" } } }, error: null });
+    mocks.invoke.mockResolvedValue({ data: { ideas: [{ name: "Incomplete" }] }, error: null });
+    render(<MemoryRouter><Index /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Generate Business Ideas" }));
+    fireEvent.click(screen.getByRole("button", { name: /Beginner New to/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Minimal investment/ }));
+    fireEvent.change(screen.getByPlaceholderText(/AI technology, health/), { target: { value: "Repair services" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate Business Ideas" }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ description: "The AI response was incomplete. Please try again." })));
+    expect(screen.getByPlaceholderText(/AI technology, health/)).toHaveValue("Repair services");
+    expect(screen.queryByText("Incomplete")).not.toBeInTheDocument();
+  });
+
+  it("retains existing ideas when generating more fails", async () => {
+    const idea = { id:"one", name:"Existing idea", description:"Description", problem:"Problem", viabilityScore:60, profitPotential:"Unknown", timeToLaunch:"Unknown", startupCost:"Unknown", experienceNeeded:"Beginner", urgencyLevel:"medium", tags:[] };
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "customer" } } }, error: null });
+    mocks.invoke.mockResolvedValueOnce({ data: { ideas: [idea] }, error: null }).mockResolvedValueOnce({ data: { ideas: null }, error: null });
+    render(<MemoryRouter><Index /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Generate Business Ideas" }));
+    fireEvent.click(screen.getByRole("button", { name: /Beginner New to/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Minimal investment/ }));
+    fireEvent.change(screen.getByPlaceholderText(/AI technology, health/), { target: { value: "Repair services" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate Business Ideas" }));
+    expect(await screen.findByText("Existing idea")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Generate More" }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ description: "The AI response was incomplete. Please try again." })));
+    expect(screen.getByText("Existing idea")).toBeInTheDocument();
   });
 
 });
