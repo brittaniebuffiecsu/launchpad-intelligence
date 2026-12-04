@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { saveProject } from "@/lib/customer-projects";
 import type { Json } from "@/integrations/supabase/types";
 import { useCustomerAuth } from "@/hooks/use-customer-auth";
@@ -52,6 +52,13 @@ type MarketingCopy = { headlines?: string[]; landingPageCopy?: { heroHeadline?: 
 const BuildBusinessView = ({ idea, profile, onBack, projectId, initialOutputs }: BuildBusinessViewProps) => {
   const [savedId, setSavedId] = useState(projectId);
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(!projectId);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const [activeAction, setActiveAction] = useState<string | null>(null);
   const [businessPlan, setBusinessPlan] = useState<BusinessPlan | null>(initialOutputs?.full_plan ?? null);
   const [competitorAnalysis, setCompetitorAnalysis] = useState<CompetitorAnalysis | null>(initialOutputs?.competitor_analysis ?? null);
@@ -74,6 +81,7 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, initialOutputs }:
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
+      setDirty(true);
       switch (action) {
         case "full_plan": setBusinessPlan(data.result); break;
         case "competitor_analysis": setCompetitorAnalysis(data.result); break;
@@ -95,6 +103,7 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, initialOutputs }:
       const outputs = JSON.parse(JSON.stringify({ full_plan: businessPlan, competitor_analysis: competitorAnalysis, marketing_copy: marketingCopy })) as Json;
       const saved = await saveProject({ title: idea.name, idea: { ...idea }, profile: { ...profile }, outputs }, savedId);
       setSavedId(saved.id);
+      setDirty(false);
       toast({ title: "Project saved", description: "You can reopen it from saved projects." });
     } catch {
       toast({ title: "Could not save project", description: "Your work remains open here. Please try again.", variant: "destructive" });
@@ -121,11 +130,12 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, initialOutputs }:
       {authDialog}
       <div className="absolute inset-0 bg-hero-glow opacity-20" />
       <div className="relative z-10 max-w-5xl mx-auto">
-        <button onClick={onBack} className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 group">
+        <button onClick={() => { if (!dirty || window.confirm("You have unsaved changes. Leave this project?")) onBack(); }} className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 group">
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Back to ideas
         </button>
 
         <Button variant="outline" disabled={saving || loading !== null} onClick={save}>{saving ? "Saving…" : "Save project"}</Button>
+        {dirty && <p className="text-sm text-muted-foreground mt-2">Changes are not saved yet.</p>}
 
         {/* Idea header */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6 mb-8">
@@ -153,7 +163,7 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, initialOutputs }:
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               onClick={() => a.done ? setActiveAction(a.key) : runAction(a.key)}
-              disabled={loading !== null}
+              disabled={loading !== null || saving}
               className={`glass-card p-5 text-left transition-all hover:translate-y-[-2px] ${activeAction === a.key ? "border-primary/50" : ""}`}
             >
               <div className="flex items-center gap-3 mb-2">

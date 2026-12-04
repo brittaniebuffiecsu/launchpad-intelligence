@@ -37,3 +37,18 @@ it("keeps the reopened plan on screen when saving fails", async () => {
   await waitFor(() => expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Could not save project" })));
   expect(screen.getByText('"Make time"')).toBeInTheDocument();
 });
+
+it("warns before leaving generated work that has not been saved", async () => {
+  m.invoke.mockResolvedValue({ data: { result: { businessName: "New plan" } }, error: null });
+  render(<MemoryRouter><Index /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "View saved projects" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Booking helper" }));
+  fireEvent.click(screen.getByRole("button", { name: /Competitor Analysis/ }));
+  await waitFor(() => expect(m.invoke).toHaveBeenCalled());
+  expect(await screen.findByText("Changes are not saved yet.")).toBeInTheDocument();
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  fireEvent.click(screen.getByRole("button", { name: /Back to ideas/ }));
+  expect(confirm).toHaveBeenCalled();
+  expect(screen.getByRole("heading", { name: "Booking helper" })).toBeInTheDocument();
+  confirm.mockRestore();
+});
