@@ -3,6 +3,7 @@ import { Lightbulb, ArrowRight, Target, TrendingUp, Users } from "lucide-react";
 import { useState } from "react";
 
 interface IdeaValidatorProps {
+  initialIdea?: string;
   userProfile: {
     expertise: string;
     interests: string;
@@ -13,8 +14,8 @@ interface IdeaValidatorProps {
   onBack: () => void;
 }
 
-const IdeaValidator = ({ userProfile, onValidate, onBack }: IdeaValidatorProps) => {
-  const [idea, setIdea] = useState("");
+const IdeaValidator = ({ userProfile, onValidate, onBack, initialIdea = "" }: IdeaValidatorProps) => {
+  const [idea, setIdea] = useState(initialIdea);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

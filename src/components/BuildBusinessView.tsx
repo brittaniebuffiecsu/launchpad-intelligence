@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useCustomerAuth } from "@/hooks/use-customer-auth";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -34,18 +35,33 @@ interface BuildBusinessViewProps {
   onBack: () => void;
 }
 
+type BusinessPlan = {
+  businessName?: string; tagline?: string; elevatorPitch?: string; targetAudience?: string; revenueModel?: string; competitiveAdvantage?: string;
+  launchTimeline?: Array<{ week?: string; title?: string; tasks?: string[] }>;
+  marketingStrategy?: { channels?: string[]; launchTactics?: string[]; budgetAllocation?: string };
+  financialProjection?: { month1?: string; month3?: string; month6?: string; month12?: string; breakEvenTimeline?: string; keyExpenses?: string[] };
+  risks?: string[]; nextSteps?: string[];
+};
+type CompetitorAnalysis = { marketOverview?: string; threatLevel?: string; directCompetitors?: Array<{ name?: string; strengths?: string; weaknesses?: string; pricing?: string; marketShare?: string }>; marketGaps?: string[]; differentiators?: string[]; positioningStrategy?: string };
+type MarketingCopy = { headlines?: string[]; landingPageCopy?: { heroHeadline?: string; heroSubheadline?: string; features?: string[]; cta?: string }; socialPosts?: string[]; emailSequence?: Array<{ subject?: string; preview?: string; body?: string }>; adCopy?: string[] };
+
 const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) => {
   const [activeAction, setActiveAction] = useState<string | null>(null);
-  const [businessPlan, setBusinessPlan] = useState<any>(null);
-  const [competitorAnalysis, setCompetitorAnalysis] = useState<any>(null);
-  const [marketingCopy, setMarketingCopy] = useState<any>(null);
+  const [businessPlan, setBusinessPlan] = useState<BusinessPlan | null>(null);
+  const [competitorAnalysis, setCompetitorAnalysis] = useState<CompetitorAnalysis | null>(null);
+  const [marketingCopy, setMarketingCopy] = useState<MarketingCopy | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
   const { toast } = useToast();
+  const { requireAuth, authDialog } = useCustomerAuth();
+  const running = useRef(false);
 
   const runAction = async (action: string) => {
-    setLoading(action);
-    setActiveAction(action);
+    if (running.current) return;
+    running.current = true;
     try {
+      if (!await requireAuth()) return;
+      setLoading(action);
+      setActiveAction(action);
       const { data, error } = await supabase.functions.invoke("build-business", {
         body: { idea, profile, action },
       });
@@ -57,9 +73,10 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
         case "competitor_analysis": setCompetitorAnalysis(data.result); break;
         case "marketing_copy": setMarketingCopy(data.result); break;
       }
-    } catch (e: any) {
-      toast({ title: "Error", description: e.message || "Failed to generate. Try again.", variant: "destructive" });
+    } catch (e: unknown) {
+      toast({ title: "Error", description: e instanceof Error ? e.message : "Failed to generate. Try again.", variant: "destructive" });
     } finally {
+      running.current = false;
       setLoading(null);
     }
   };
@@ -77,6 +94,7 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
 
   return (
     <section className="relative min-h-screen py-12 px-4">
+      {authDialog}
       <div className="absolute inset-0 bg-hero-glow opacity-20" />
       <div className="relative z-10 max-w-5xl mx-auto">
         <button onClick={onBack} className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 group">
@@ -109,7 +127,7 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               onClick={() => a.done ? setActiveAction(a.key) : runAction(a.key)}
-              disabled={loading === a.key}
+              disabled={loading !== null}
               className={`glass-card p-5 text-left transition-all hover:translate-y-[-2px] ${activeAction === a.key ? "border-primary/50" : ""}`}
             >
               <div className="flex items-center gap-3 mb-2">
@@ -130,7 +148,7 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
   );
 };
 
-const BusinessPlanView = ({ plan, onCopy }: { plan: any; onCopy: (t: string) => void }) => (
+const BusinessPlanView = ({ plan, onCopy }: { plan: BusinessPlan; onCopy: (t: string) => void }) => (
   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
     <Card className="glass-card">
       <CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="w-5 h-5 text-primary" /> {plan.businessName}</CardTitle></CardHeader>
@@ -155,7 +173,7 @@ const BusinessPlanView = ({ plan, onCopy }: { plan: any; onCopy: (t: string) => 
       <TabsContent value="timeline">
         <Card className="glass-card">
           <CardContent className="pt-6 space-y-4">
-            {plan.launchTimeline?.map((phase: any, i: number) => (
+            {plan.launchTimeline?.map((phase, i: number) => (
               <div key={i} className="flex gap-4">
                 <div className="w-16 text-xs font-bold text-primary flex-shrink-0">{phase.week}</div>
                 <div><h4 className="font-semibold text-foreground text-sm">{phase.title}</h4>
@@ -207,7 +225,7 @@ const BusinessPlanView = ({ plan, onCopy }: { plan: any; onCopy: (t: string) => 
   </motion.div>
 );
 
-const CompetitorView = ({ data, onCopy }: { data: any; onCopy: (t: string) => void }) => (
+const CompetitorView = ({ data, onCopy }: { data: CompetitorAnalysis; onCopy: (t: string) => void }) => (
   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
     <Card className="glass-card">
       <CardContent className="pt-6 space-y-4">
@@ -216,7 +234,7 @@ const CompetitorView = ({ data, onCopy }: { data: any; onCopy: (t: string) => vo
       </CardContent>
     </Card>
     <div className="grid md:grid-cols-2 gap-4">
-      {data.directCompetitors?.map((c: any, i: number) => (
+      {data.directCompetitors?.map((c, i: number) => (
         <Card key={i} className="glass-card">
           <CardContent className="pt-6">
             <h4 className="font-display font-bold text-foreground mb-3">{c.name}</h4>
@@ -241,7 +259,7 @@ const CompetitorView = ({ data, onCopy }: { data: any; onCopy: (t: string) => vo
   </motion.div>
 );
 
-const MarketingView = ({ data, onCopy }: { data: any; onCopy: (t: string) => void }) => (
+const MarketingView = ({ data, onCopy }: { data: MarketingCopy; onCopy: (t: string) => void }) => (
   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
     <Card className="glass-card">
       <CardHeader><CardTitle className="text-lg">Headlines</CardTitle></CardHeader>
@@ -275,7 +293,7 @@ const MarketingView = ({ data, onCopy }: { data: any; onCopy: (t: string) => voi
       </TabsContent>
       <TabsContent value="email">
         <Card className="glass-card"><CardContent className="pt-6 space-y-4">
-          {data.emailSequence?.map((e: any, i: number) => (
+          {data.emailSequence?.map((e, i: number) => (
             <div key={i} className="p-4 rounded-lg border border-border/50 space-y-2 cursor-pointer hover:border-primary/30" onClick={() => onCopy(`Subject: ${e.subject}\n\n${e.body}`)}>
               <div className="font-semibold text-foreground text-sm">Subject: {e.subject}</div>
               <div className="text-xs text-muted-foreground">Preview: {e.preview}</div>

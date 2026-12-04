@@ -45,9 +45,9 @@ const Hero = ({ onGenerateClick, onValidateClick }: HeroProps) => {
           transition={{ duration: 0.6, delay: 0.1 }}
           className="font-display text-5xl md:text-7xl lg:text-8xl font-bold tracking-tight mb-6"
         >
-          <span className="text-foreground">Build Your</span>
+          <span className="text-foreground">Explore Your</span>
           <br />
-          <span className="text-gradient">Billion-Dollar Idea</span>
+          <span className="text-gradient">Next Business Idea</span>
         </motion.h1>
 
         {/* Subheadline */}
@@ -57,7 +57,7 @@ const Hero = ({ onGenerateClick, onValidateClick }: HeroProps) => {
           transition={{ duration: 0.6, delay: 0.2 }}
           className="text-xl md:text-2xl text-muted-foreground max-w-2xl mx-auto mb-12"
         >
-          From ideation to launch. AI analyzes markets, validates concepts, and builds your business infrastructure in minutes.
+          Explore business ideas around your skills and budget. Use AI to draft a business plan, examine competitors, and prepare marketing copy.
         </motion.p>
 
         {/* CTA Buttons */}
@@ -93,7 +93,7 @@ const Hero = ({ onGenerateClick, onValidateClick }: HeroProps) => {
           </Link>
         </motion.div>
 
-        {/* Stats */}
+        {/* Product capabilities */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -101,13 +101,13 @@ const Hero = ({ onGenerateClick, onValidateClick }: HeroProps) => {
           className="grid grid-cols-3 gap-8 mt-20 max-w-2xl mx-auto"
         >
           {[
-            { value: "10K+", label: "Ideas Generated" },
-            { value: "94%", label: "Success Rate" },
-            { value: "$2.4M", label: "Revenue Created" },
-          ].map((stat, index) => (
-            <div key={index} className="text-center">
-              <div className="text-3xl md:text-4xl font-display font-bold text-gradient">{stat.value}</div>
-              <div className="text-sm text-muted-foreground mt-1">{stat.label}</div>
+            { title: "Explore", label: "Ideas for your skills" },
+            { title: "Plan", label: "A starting point to develop" },
+            { title: "Prepare", label: "Drafts for your marketing" },
+          ].map((capability) => (
+            <div key={capability.title} className="text-center">
+              <div className="text-2xl md:text-3xl font-display font-bold text-gradient">{capability.title}</div>
+              <div className="text-sm text-muted-foreground mt-1">{capability.label}</div>
             </div>
           ))}
         </motion.div>

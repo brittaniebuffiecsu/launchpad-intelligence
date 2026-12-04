@@ -10,6 +10,7 @@ interface UserProfile {
 }
 
 interface UserProfileFormProps {
+  initialProfile?: UserProfile | null;
   onSubmit: (profile: UserProfile) => void;
   mode: "generate" | "validate";
   onBack: () => void;
@@ -29,8 +30,8 @@ const budgetRanges = [
   { value: "$1000-$2000", label: "$1,000 - $2,000", description: "Full launch" },
 ];
 
-const UserProfileForm = ({ onSubmit, mode, onBack }: UserProfileFormProps) => {
-  const [profile, setProfile] = useState<UserProfile>({
+const UserProfileForm = ({ onSubmit, mode, onBack, initialProfile }: UserProfileFormProps) => {
+  const [profile, setProfile] = useState<UserProfile>(initialProfile ?? {
     expertise: "",
     interests: "",
     budget: "",
