@@ -45,7 +45,16 @@ const BusinessIdeaCard = ({ idea, index, onSelect }: BusinessIdeaCardProps) => {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: index * 0.1 }}
       className="glass-card glow-border p-6 hover:translate-y-[-4px] transition-all duration-300 cursor-pointer group"
+      role="button"
+      tabIndex={0}
+      aria-label={`Build ${idea.name}`}
       onClick={() => onSelect(idea)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect(idea);
+        }
+      }}
     >
       {/* Header */}
       <div className="flex items-start justify-between mb-4">
