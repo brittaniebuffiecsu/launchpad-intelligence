@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import SavedProjects from "@/components/SavedProjects";
 import type { CustomerProject } from "@/lib/customer-projects";
@@ -51,10 +51,22 @@ const Index = () => {
   const [userIdea, setUserIdea] = useState("");
   const [savedId, setSavedId] = useState<string>();
   const [savedVersion, setSavedVersion] = useState<string>();
+  const [savedOwner, setSavedOwner] = useState<string>();
   const [savedOutputs, setSavedOutputs] = useState<z.infer<typeof outputsSchema>>();
   const { toast } = useToast();
   const { requireAuth, authDialog } = useCustomerAuth();
   const generating = useRef(false);
+
+  useEffect(() => {
+    if (!savedOwner) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || (event === "SIGNED_IN" && session?.user.id !== savedOwner)) {
+        setSelectedIdea(null); setUserProfile(null); setSavedId(undefined); setSavedVersion(undefined); setSavedOutputs(undefined); setSavedOwner(undefined); setStep("hero");
+        toast({ title: "Account changed", description: "The previous account's project was closed. Unsaved changes were not saved.", variant: "destructive" });
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [savedOwner, toast]);
 
   const generateIdeas = async (profile: UserProfile, ideaMode: "generate" | "validate", idea?: string) => {
     if (generating.current) return;
@@ -93,7 +105,7 @@ const Index = () => {
   };
 
   const handleSelectIdea = (idea: BusinessIdea) => {
-    setSavedId(undefined); setSavedVersion(undefined); setSavedOutputs(undefined);
+    setSavedId(undefined); setSavedVersion(undefined); setSavedOutputs(undefined); setSavedOwner(undefined);
     setSelectedIdea(idea);
     setStep("build");
   };
@@ -101,7 +113,7 @@ const Index = () => {
   const openSaved = (project: CustomerProject) => {
     const idea = ideaSchema.safeParse(project.idea), profile = profileSchema.safeParse(project.profile), outputs = outputsSchema.safeParse(project.outputs);
     if (!idea.success || !profile.success || !outputs.success) { toast({ title: "Could not open project", description: "This saved project has an unsupported format.", variant: "destructive" }); return; }
-    setSelectedIdea(idea.data as BusinessIdea); setUserProfile(profile.data as UserProfile); setSavedId(project.id); setSavedVersion(project.updated_at); setSavedOutputs(project.outputs as unknown as z.infer<typeof outputsSchema>); setStep("build");
+    setSelectedIdea(idea.data as BusinessIdea); setUserProfile(profile.data as UserProfile); setSavedId(project.id); setSavedVersion(project.updated_at); setSavedOwner(project.owner_id); setSavedOutputs(project.outputs as unknown as z.infer<typeof outputsSchema>); setStep("build");
   };
 
   const handleRegenerate = () => {
