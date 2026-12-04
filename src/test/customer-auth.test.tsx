@@ -170,7 +170,7 @@ describe("customer authentication", () => {
     const idea = { id: "1", name: "Test idea", description: "Test", problem: "Test", viabilityScore: 1, profitPotential: "Unknown", timeToLaunch: "Unknown", startupCost: "Unknown", experienceNeeded: "Unknown", urgencyLevel: "medium" as const, tags: [] };
     const profile = { expertise: "", interests: "", budget: "", skills: "" };
     mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "customer" } } }, error: null });
-    mocks.invoke.mockResolvedValue({ data: { result: { businessName: "Test plan" } }, error: null });
+    mocks.invoke.mockResolvedValue({ data: { result: { businessName:"Test plan", tagline:"Test", elevatorPitch:"Test", targetAudience:"Test", revenueModel:"Test", competitiveAdvantage:"Test", brandIdentity:{tone:"Test",colors:[],fonts:[],personality:"Test"}, launchTimeline:[], marketingStrategy:{channels:[],contentIdeas:[],launchTactics:[],budgetAllocation:"Test"}, financialProjection:{month1:"Test",month3:"Test",month6:"Test",month12:"Test",breakEvenTimeline:"Test",keyExpenses:[]},risks:[],nextSteps:[] } }, error: null });
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
     render(<BuildBusinessView idea={idea} profile={profile} onBack={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Full Business Plan/ }));

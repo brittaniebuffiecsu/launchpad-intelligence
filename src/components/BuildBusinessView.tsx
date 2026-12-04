@@ -1,3 +1,4 @@
+import { outputSchemas, type OutputAction } from "@/lib/ai-output-schema";
 import { aiErrorMessage } from "@/lib/ai-error-message";
 import { useEffect, useRef, useState } from "react";
 import { saveProject } from "@/lib/customer-projects";
@@ -71,7 +72,7 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, projectUpdatedAt,
   const { requireAuth, authDialog } = useCustomerAuth();
   const running = useRef(false);
 
-  const runAction = async (action: string) => {
+  const runAction = async (action: OutputAction) => {
     if (running.current) return;
     running.current = true;
     try {
@@ -84,6 +85,9 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, projectUpdatedAt,
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
+      if (!outputSchemas[action].safeParse(data?.result).success) {
+        throw new Error("The AI response was incomplete. Please try again.");
+      }
       setDirty(true);
       switch (action) {
         case "full_plan": setBusinessPlan(data.result); break;
@@ -123,7 +127,7 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, projectUpdatedAt,
     }
   };
 
-  const actions = [
+  const actions: Array<{ key: OutputAction; icon: typeof Rocket; label: string; desc: string; done: boolean }> = [
     { key: "full_plan", icon: Rocket, label: "Full Business Plan", desc: "Brand, timeline, financials & strategy", done: !!businessPlan },
     { key: "competitor_analysis", icon: Swords, label: "Competitor Analysis", desc: "Market gaps, threats & positioning", done: !!competitorAnalysis },
     { key: "marketing_copy", icon: Megaphone, label: "Marketing Copy", desc: "Headlines, emails, social & ads", done: !!marketingCopy },

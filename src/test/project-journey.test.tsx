@@ -39,7 +39,7 @@ it("keeps the reopened plan on screen when saving fails", async () => {
 });
 
 it("warns before leaving generated work that has not been saved", async () => {
-  m.invoke.mockResolvedValue({ data: { result: { businessName: "New plan" } }, error: null });
+  m.invoke.mockResolvedValue({ data: { result: { marketOverview:"Test",directCompetitors:[],marketGaps:[],positioningStrategy:"Test",differentiators:[],threatLevel:"Low" } }, error: null });
   render(<MemoryRouter><Index /></MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: "View saved projects" }));
   fireEvent.click(await screen.findByRole("button", { name: "Booking helper" }));
@@ -62,4 +62,16 @@ it("closes the previous customer's open project when the account changes", async
   await act(async () => { for (const callback of [...m.callbacks]) callback("SIGNED_IN", { user: { id: "another-user" } }); });
   expect(screen.queryByRole("heading", { name: "Booking helper" })).not.toBeInTheDocument();
   expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Account changed" }));
+});
+
+
+it("keeps the saved plan available after an incomplete competitor response", async () => {
+  m.invoke.mockResolvedValue({ data: { result: { marketOverview: ["wrong shape"] } }, error: null });
+  render(<MemoryRouter><Index /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "View saved projects" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Booking helper" }));
+  fireEvent.click(screen.getByRole("button", { name: /Competitor Analysis/ }));
+  await waitFor(() => expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ description: "The AI response was incomplete. Please try again." })));
+  fireEvent.click(screen.getByRole("button", { name: /Full Business Plan/ }));
+  expect(screen.getByText('"Make time"')).toBeInTheDocument();
 });
