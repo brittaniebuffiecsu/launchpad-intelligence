@@ -9,6 +9,8 @@ it("allows keyboard selection of a business idea", () => {
   const card = screen.getByRole("button", { name:"Build Test idea" });
   card.focus();
   expect(card).toHaveFocus();
+  expect(screen.queryByText(/% viable/i)).not.toBeInTheDocument();
+  expect(screen.getByText("Profit estimate:")).toBeInTheDocument();
   fireEvent.keyDown(card, { key:"Enter" });
   fireEvent.keyDown(card, { key:" " });
   expect(select).toHaveBeenCalledTimes(2);

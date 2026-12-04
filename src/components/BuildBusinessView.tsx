@@ -151,9 +151,9 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, projectUpdatedAt,
               <h1 className="font-display text-2xl md:text-3xl font-bold text-foreground mb-2">{idea.name}</h1>
               <p className="text-muted-foreground mb-3">{idea.description}</p>
               <div className="flex flex-wrap gap-3 text-sm">
-                <span className="flex items-center gap-1 text-success"><DollarSign className="w-3.5 h-3.5" />{idea.profitPotential}</span>
-                <span className="flex items-center gap-1 text-primary"><Calendar className="w-3.5 h-3.5" />{idea.timeToLaunch}</span>
-                <span className="flex items-center gap-1 text-muted-foreground"><Target className="w-3.5 h-3.5" />{idea.startupCost}</span>
+                <span className="flex items-center gap-1 text-success"><DollarSign className="w-3.5 h-3.5" />Profit estimate: {idea.profitPotential}</span>
+                <span className="flex items-center gap-1 text-primary"><Calendar className="w-3.5 h-3.5" />Launch estimate: {idea.timeToLaunch}</span>
+                <span className="flex items-center gap-1 text-muted-foreground"><Target className="w-3.5 h-3.5" />Cost estimate: {idea.startupCost}</span>
               </div>
             </div>
           </div>
@@ -178,6 +178,8 @@ const BuildBusinessView = ({ idea, profile, onBack, projectId, projectUpdatedAt,
             </motion.button>
           ))}
         </div>
+
+        {(businessPlan || competitorAnalysis || marketingCopy) && <p className="text-sm text-muted-foreground mb-4">AI-generated drafts can contain incorrect or outdated information. Verify market, competitor, and financial details before relying on them.</p>}
 
         {/* Results */}
         {activeAction === "full_plan" && businessPlan && <BusinessPlanView plan={businessPlan} onCopy={copyToClipboard} />}

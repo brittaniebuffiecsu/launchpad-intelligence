@@ -53,7 +53,7 @@ const GeneratedIdeas = ({ ideas, onSelectIdea, onRegenerate, onBack, isLoading }
               </h2>
             </div>
             <p className="text-muted-foreground">
-              AI-curated opportunities based on your profile. Click any idea to start building.
+              AI-generated ideas based on your profile. Estimates and market assumptions need independent research. Choose an idea to start building.
             </p>
           </div>
           <button
