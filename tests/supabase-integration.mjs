@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createClient } from '@supabase/supabase-js';
 
 const url = process.env.API_URL;
@@ -23,6 +24,21 @@ const overLimit = await a.rpc('consume_ai_request');
 assert.ifError(overLimit.error); assert.equal(overLimit.data, false);
 const independent = await b.rpc('consume_ai_request');
 assert.ifError(independent.error); assert.equal(independent.data, true, 'another account retains its own allowance');
+const concurrentClient = client();
+const concurrentSignup = await concurrentClient.auth.signUp({ email: 'concurrent@example.test', password });
+assert.ifError(concurrentSignup.error);
+const userId = concurrentSignup.data.user?.id;
+assert.match(userId ?? '', /^[0-9a-f-]{36}$/i);
+const concurrent = await Promise.all(Array.from({length: 20}, () => concurrentClient.rpc('consume_ai_request')));
+for (const result of concurrent) assert.ifError(result.error);
+assert.equal(concurrent.filter(result => result.data === true).length, 10, 'concurrent requests cannot exceed the allowance');
+assert.equal(concurrent.filter(result => result.data === false).length, 10);
+const db = process.env.DB_URL;
+if (!db || !/^postgres(?:ql)?:\/\/[^@]+@(127\.0\.0\.1|localhost):/.test(db)) throw new Error('Only a local test database is allowed');
+// Move only this synthetic test account's window back. This does not run on production.
+execFileSync('psql', [db, '-v', 'ON_ERROR_STOP=1', '-c', `UPDATE public.ai_request_windows SET window_started_at = clock_timestamp() - interval '2 hours' WHERE user_id = '${userId}'::uuid`], {stdio:'ignore'});
+const afterExpiry = await concurrentClient.rpc('consume_ai_request');
+assert.ifError(afterExpiry.error); assert.equal(afterExpiry.data, true, 'the allowance renews after expiry');
 const direct = await a.from('ai_request_windows').select('*');
 assert.ok(direct.error, 'customers cannot directly access or reset the counter');
 const anonymous = await client().rpc('consume_ai_request');
