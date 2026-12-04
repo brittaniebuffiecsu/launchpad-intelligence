@@ -166,4 +166,17 @@ describe("customer authentication", () => {
     expect(screen.getByRole("heading", { name: "Repair booking" })).toBeInTheDocument();
     await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
   });
+  it("reports a clipboard failure instead of claiming the plan was copied", async () => {
+    const idea = { id: "1", name: "Test idea", description: "Test", problem: "Test", viabilityScore: 1, profitPotential: "Unknown", timeToLaunch: "Unknown", startupCost: "Unknown", experienceNeeded: "Unknown", urgencyLevel: "medium" as const, tags: [] };
+    const profile = { expertise: "", interests: "", budget: "", skills: "" };
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: "customer" } } }, error: null });
+    mocks.invoke.mockResolvedValue({ data: { result: { businessName: "Test plan" } }, error: null });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+    render(<BuildBusinessView idea={idea} profile={profile} onBack={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Full Business Plan/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Copy Full Plan/ }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Copy failed" })));
+    expect(mocks.toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Copied!" }));
+  });
+
 });

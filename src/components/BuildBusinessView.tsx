@@ -81,9 +81,13 @@ const BuildBusinessView = ({ idea, profile, onBack }: BuildBusinessViewProps) =>
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast({ title: "Copied!", description: "Content copied to clipboard" });
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: "Copied!", description: "Content copied to clipboard" });
+    } catch {
+      toast({ title: "Copy failed", description: "Please select and copy the content manually.", variant: "destructive" });
+    }
   };
 
   const actions = [
