@@ -72,6 +72,7 @@ const Index = () => {
   const generateIdeas = async (profile: UserProfile, ideaMode: "generate" | "validate", idea?: string) => {
     if (generating.current) return;
     generating.current = true;
+    const previousStep = step;
     try {
       if (!await requireAuth()) return;
       setStep("loading");
@@ -80,12 +81,14 @@ const Index = () => {
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      setIdeas(data.ideas);
+      const validated = z.array(ideaSchema).min(1).safeParse(data?.ideas);
+      if (!validated.success) throw new Error("The AI response was incomplete. Please try again.");
+      setIdeas(validated.data as BusinessIdea[]);
       setStep("results");
     } catch (e: unknown) {
       console.error("AI generation error:", e);
       toast({ title: "Generation Failed", description: aiErrorMessage(e), variant: "destructive" });
-      setStep(ideaMode === "generate" ? "profile-generate" : "validator");
+      setStep(previousStep === "results" ? "results" : ideaMode === "generate" ? "profile-generate" : "validator");
     } finally {
       generating.current = false;
     }
